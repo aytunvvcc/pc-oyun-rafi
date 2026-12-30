@@ -28,6 +28,7 @@ const TR = "l=turkish&cc=TR";
 function page(title, desc, body, q = "") {
   return `<!doctype html><html lang="tr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="google-site-verification" content="hEaT_6LQpSQE_vkFirSuRs9tEwPqZ0F7PzDy16Mh8tM" />
 <title>${esc(title)}</title><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2048%2048%22%20width%3D%2244%22%20height%3D%2244%22%20aria-hidden%3D%22true%22%3E%3Crect%20width%3D%2248%22%20height%3D%2248%22%20rx%3D%2211%22%20fill%3D%22%234b32d6%22/%3E%3Crect%20x%3D%229%22%20y%3D%2212%22%20width%3D%228%22%20height%3D%2224%22%20rx%3D%222%22%20fill%3D%22%23ffc83d%22/%3E%3Crect%20x%3D%2220%22%20y%3D%228%22%20width%3D%228%22%20height%3D%2228%22%20rx%3D%222%22%20fill%3D%22%23fff%22/%3E%3Cpath%20d%3D%22M31%2014l7-2%206%2022-7%202z%22%20fill%3D%22%23ff5d7a%22/%3E%3Crect%20x%3D%226%22%20y%3D%2237%22%20width%3D%2236%22%20height%3D%224%22%20rx%3D%222%22%20fill%3D%22%23fff%22/%3E%3C/svg%3E"><meta name="description" content="${esc(desc)}">
 <style>
 body{margin:0;background:#14122b;color:#eceaff;font:16px/1.6 system-ui,sans-serif}
