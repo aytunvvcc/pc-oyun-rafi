@@ -4,6 +4,7 @@ const fs = require("fs"), crypto = require("crypto"), path = require("path");
 const cache = new Map(), sessions = new Map(), tries = new Map();
 const USERS = path.join(__dirname, "users.json"); // şifreler özetlenmiş olarak saklanır
 const users = new Map(fs.existsSync(USERS) ? JSON.parse(fs.readFileSync(USERS, "utf8")) : []);
+const GID = process.env.GOOGLE_CLIENT_ID || ""; // Render > Environment
 const hash = (pw, salt) => crypto.scryptSync(pw, salt, 64);
 const token = req => req.headers.cookie?.match(/(?:^|; )s=([a-f0-9]+)/)?.[1];
 
@@ -70,6 +71,9 @@ header form{max-width:none}.tabs{flex-wrap:nowrap;overflow-x:auto;margin:.6rem 0
 .mini{display:flex;gap:1rem;margin:0 0 0 auto;font-size:.9rem}.mini a{text-decoration:none;color:#eceaff}.mini a:hover{color:#ffc83d}
 .bar{display:flex;flex-wrap:wrap;gap:.75rem;justify-content:space-between;align-items:center;margin:1rem 0}.bar form{margin:0}
 select{font:inherit;padding:.4rem .8rem;border-radius:99px;border:1px solid #3a3668;background:#201d40;color:#eceaff}
+.auth{text-align:center}.auth input{padding:.75rem 1rem;border-radius:10px;border:1px solid #3a3668;background:#14122b;color:#eceaff}
+.auth button{padding:.75rem;border-radius:99px;font:inherit;font-weight:700;cursor:pointer;border:1px solid #3a3668;background:none;color:#eceaff}
+.auth button.main{background:#ffc83d;color:#17153a;border:0}.g_id_signin{display:flex;justify-content:center;min-height:44px}.or{opacity:.6}
 @keyframes up{from{opacity:0;transform:translateY(20px)}}
 #load{position:fixed;inset:0;background:#14122b;display:grid;place-content:center;justify-items:center;gap:1rem;z-index:9;animation:bye .3s 1s forwards}
 #load i{width:3rem;height:3rem;border:5px solid #3a3668;border-top-color:#ffc83d;border-radius:50%;animation:spin .8s linear infinite}
@@ -181,12 +185,40 @@ ${info2("Metacritic", g.metacritic?.score)}</div><p>Fiyat: <span class="btn">${e
 <div class="pre">${esc(text(g.pc_requirements?.minimum))}</div><div class="pre">${esc(text(g.pc_requirements?.recommended))}</div></div></section>`);
 }
 
-const account = (user, msg = "") => page("Hesap - PC OYUN RAFI", "", `<section class="box auth">${user
+const googleButton = host => !GID ? "<p><small>Google ile giriş henüz ayarlanmadı.</small></p>" : `<script src="https://accounts.google.com/gsi/client" async></script>
+<div id="g_id_onload" data-client_id="${esc(GID)}" data-ux_mode="redirect" data-login_uri="${esc((host.startsWith("localhost") ? "http://" : "https://") + host)}/google"></div>
+<div class="g_id_signin" data-theme="outline" data-size="large" data-shape="pill" data-text="continue_with" data-locale="tr" data-width="280"></div><p class="or">veya</p>`;
+
+const account = (user, msg = "", host = "") => page("Giriş yap - PC OYUN RAFI", "", `<section class="box auth">${user
   ? `<h2>Hoş geldin, ${esc(user)}</h2><form method="post" action="/cikis"><button>Çıkış yap</button></form>`
-  : `<h2>Giriş yap</h2><p>${esc(msg)}</p><form method="post" action="/giris">
+  : `<h2>PC OYUN RAFI'na giriş yap</h2><p role="alert">${esc(msg)}</p>${host ? googleButton(host) : ""}<form method="post" action="/giris">
 <input name="u" placeholder="Kullanıcı adı" required minlength="3" maxlength="20" autocomplete="username">
 <input name="p" type="password" placeholder="Şifre (en az 8 karakter)" required minlength="8" maxlength="100" autocomplete="current-password">
-<button name="do" value="in">Giriş yap</button><button name="do" value="new">Kayıt ol</button></form>`}</section>`);
+<button class="main" name="do" value="in">Giriş yap</button><button class="ghost" name="do" value="new">Yeni hesap oluştur</button></form>`}
+<p><small><a href="/gizlilik">Gizlilik</a></small></p></section>`);
+
+// Google'dan gelen kimliği imzasıyla birlikte doğrular
+async function googleUser(jwt) {
+  const [h, p, sig] = jwt.split("."), json = x => JSON.parse(Buffer.from(x, "base64url"));
+  const jwk = (await get("https://www.googleapis.com/oauth2/v3/certs")).keys.find(k => k.kid === json(h).kid);
+  if (!jwk || json(h).alg !== "RS256" || !crypto.verify("RSA-SHA256", Buffer.from(h + "." + p), crypto.createPublicKey({ key: jwk, format: "jwk" }), Buffer.from(sig, "base64url"))) return null;
+  const c = json(p);
+  return c.aud === GID && ["accounts.google.com", "https://accounts.google.com"].includes(c.iss) && c.exp * 1000 > Date.now() ? c : null;
+}
+
+async function googleLogin(req, res) {
+  let body = "";
+  for await (const c of req) { body += c; if (body.length > 10000) return req.destroy(); }
+  const f = new URLSearchParams(body), csrf = req.headers.cookie?.match(/(?:^|; )g_csrf_token=([^;]+)/)?.[1];
+  const c = csrf && csrf === f.get("g_csrf_token") ? await googleUser(f.get("credential") || "").catch(() => null) : null;
+  if (!c) { res.writeHead(400, { "content-type": "text/html; charset=utf-8" }); return res.end(account(null, "Google ile giriş yapılamadı. Tekrar dene.", req.headers.host)); }
+  const key = "google:" + c.sub; // ":" kullanıcı adlarında yasak, çakışmaz
+  if (!users.has(key)) { users.set(key, { name: c.given_name || c.name || "Oyuncu" }); fs.writeFileSync(USERS, JSON.stringify([...users])); }
+  const id = crypto.randomBytes(32).toString("hex");
+  sessions.set(id, key);
+  res.writeHead(303, { location: "/", "set-cookie": `s=${id}; HttpOnly; SameSite=Lax; Path=/; Max-Age=604800` });
+  res.end();
+}
 
 async function login(req, res) {
   let body = "";
@@ -208,13 +240,13 @@ async function login(req, res) {
     fs.writeFileSync(USERS, JSON.stringify([...users]));
   } else if (!user || !crypto.timingSafeEqual(hash(pw, user.salt), Buffer.from(user.hash, "hex"))) return fail("Kullanıcı adı ya da şifre yanlış.");
   const id = crypto.randomBytes(32).toString("hex");
-  sessions.set(id, user.name);
+  sessions.set(id, key);
   res.writeHead(303, { location: "/", "set-cookie": `s=${id}; HttpOnly; SameSite=Lax; Path=/; Max-Age=604800` });
   res.end();
 }
 
 const save = () => fs.writeFileSync(USERS, JSON.stringify([...users]));
-const me = req => users.get((sessions.get(token(req)) || "").toLocaleLowerCase("tr"));
+const me = req => users.get(sessions.get(token(req)));
 
 async function wishPage(user) {
   const items = (user.wish || []).map(g => ({ ...g }));
@@ -264,8 +296,10 @@ http.createServer(async (req, res) => {
       res.writeHead(303, { location: "/istekler" });
       return res.end();
     }
-    if (url.pathname === "/hesap") return send(200, account(sessions.get(token(req))));
-    if (url.pathname === "/ben") return res.end(encodeURIComponent(sessions.get(token(req)) || ""));
+    if (req.method === "POST" && url.pathname === "/google") return await googleLogin(req, res);
+    if (url.pathname === "/gizlilik") return send(200, page("Gizlilik", "", "<h1>Gizlilik</h1><p>Google ile girişte yalnızca adınız ve Google hesap numaranız saklanır. E-posta ve şifreniz saklanmaz. Kullanıcı adıyla kayıtta şifre özetlenerek tutulur. Ayrıca istek listeniz saklanır. Oturum için çerez kullanılır. Veriler reklam için kullanılmaz ve satılmaz.</p>"));
+    if (url.pathname === "/hesap") return send(200, account(me(req)?.name, "", req.headers.host));
+    if (url.pathname === "/ben") return res.end(encodeURIComponent(me(req)?.name || ""));
     const m = url.pathname.match(/^\/oyun\/(\d+)$/);
     let html = null;
     if (url.pathname === "/") html = await list(url.searchParams.get("q") || "", Math.max(1, parseInt(url.searchParams.get("p")) || 1), url.searchParams.get("k"), url.searchParams.get("f"));
