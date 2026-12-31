@@ -183,6 +183,7 @@ http.createServer(async (req, res) => {
   const send = (code, html) => { res.writeHead(code, { "content-type": "text/html; charset=utf-8" }); res.end(html); };
   try {
     const url = new URL(req.url, "http://x");
+    if (url.pathname === "/sitemap.xml") { res.writeHead(200, { "content-type": "application/xml" }); return res.end('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://pc-oyun-rafi.onrender.com/</loc></url></urlset>'); }
     if (req.method === "POST" && url.pathname === "/giris") return await login(req, res);
     if (req.method === "POST" && url.pathname === "/cikis") {
       sessions.delete(token(req));
