@@ -67,6 +67,9 @@ header button{padding:.45rem 1rem;border-radius:99px;border:0;background:#ffc83d
 button.btn{border:0;cursor:pointer;font:inherit;font-weight:700}summary{cursor:pointer;color:#ffc83d}.two>*,.hero>*{min-width:0}.pre{overflow-wrap:anywhere}
 @media(max-width:600px){.grid{grid-template-columns:1fr 1fr;gap:.6rem}.two,.hero,.banner,.info{grid-template-columns:1fr}
 header form{max-width:none}.tabs{flex-wrap:nowrap;overflow-x:auto;margin:.6rem 0}.tabs a{white-space:nowrap}.card span{font-size:.85rem}.logo{font-size:1.3rem}}
+.mini{display:flex;gap:1rem;margin:0 0 0 auto;font-size:.9rem}.mini a{text-decoration:none;color:#eceaff}.mini a:hover{color:#ffc83d}
+.bar{display:flex;flex-wrap:wrap;gap:.75rem;justify-content:space-between;align-items:center;margin:1rem 0}.bar form{margin:0}
+select{font:inherit;padding:.4rem .8rem;border-radius:99px;border:1px solid #3a3668;background:#201d40;color:#eceaff}
 @keyframes up{from{opacity:0;transform:translateY(20px)}}
 #load{position:fixed;inset:0;background:#14122b;display:grid;place-content:center;justify-items:center;gap:1rem;z-index:9;animation:bye .3s 1s forwards}
 #load i{width:3rem;height:3rem;border:5px solid #3a3668;border-top-color:#ffc83d;border-radius:50%;animation:spin .8s linear infinite}
@@ -74,7 +77,7 @@ header form{max-width:none}.tabs{flex-wrap:nowrap;overflow-x:auto;margin:.6rem 0
 @media(prefers-reduced-motion:reduce){.card,.box{animation:none;transition:none}}
 </style></head><body><div id="load"><i></i><b>Yükleniyor...</b></div><main>
 <header><a class="logo" href="/"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="44" height="44" aria-hidden="true"><rect width="48" height="48" rx="11" fill="#4b32d6"/><rect x="9" y="12" width="8" height="24" rx="2" fill="#ffc83d"/><rect x="20" y="8" width="8" height="28" rx="2" fill="#fff"/><path d="M31 14l7-2 6 22-7 2z" fill="#ff5d7a"/><rect x="6" y="37" width="36" height="4" rx="2" fill="#fff"/></svg>PC OYUN RAFI</a>
-<form action="/"><input name="q" value="${esc(q)}" placeholder="Steam'de oyun ara" aria-label="Oyun ara" ><button>Ara</button></form><a id="me" class="btn" href="/hesap">Giriş yap</a></header><div class="tabs"><a href="/">Ana sayfa</a><a href="/karsilastir">Karşılaştır</a><a href="/istekler">İstek listem</a></div>
+<form action="/"><input name="q" value="${esc(q)}" placeholder="Steam'de oyun ara" aria-label="Oyun ara" ><button>Ara</button></form><nav class="mini"><a href="/istekler" title="İstek listem">♥ Listem</a><a href="/karsilastir">⇄ Karşılaştır</a></nav><a id="me" class="btn" href="/hesap">Giriş yap</a></header>
 ${body}</main>
 <script>for (const b of document.querySelectorAll(".thumbs button")) b.onclick = () => document.getElementById("big").src = b.dataset.f;
 fetch("/ben").then(r => r.text()).then(n => { if (n) document.getElementById("me").textContent = decodeURIComponent(n); });
@@ -130,9 +133,11 @@ async function list(q, p, k, f) {
   await covers(items);
   const link = (n, t) => `<a href="/?q=${encodeURIComponent(q)}&k=${tab}&f=${max}&p=${n}">${t}</a>`;
   return page(q ? q + " araması" : "PC OYUN RAFI - Steam oyun fiyatları ve incelemeleri", "Steam oyunları hakkında bilgiler.",
-    `<div class="tabs">${Object.entries(TABS).map(([id, t]) => `<a href="/?k=${id}"${!q && id === tab ? ' class="on"' : ""}>${t[0]}</a>`).join("")}</div>
+    `<div class="bar"><div class="tabs">${["pop", "yeni", "indirim"].map(id => `<a href="/?k=${id}&f=${max}"${!q && id === tab ? ' class="on"' : ""}>${TABS[id][0]}</a>`).join("")}</div>
+<form>${q ? `<input type="hidden" name="q" value="${esc(q)}">` : ""}
+<select name="k" aria-label="Tür" onchange="this.form.submit()">${["pop", "aksiyon", "ryo", "strateji", "yaris"].map(id => `<option value="${id === "pop" ? (["yeni", "indirim"].includes(tab) ? tab : id) : id}"${id === tab ? " selected" : ""}>${id === "pop" ? "Tüm türler" : TABS[id][0]}</option>`).join("")}</select>
+<select name="f" aria-label="Fiyat" onchange="this.form.submit()">${["", "free", "5", "10", "20"].map(v => `<option value="${v}"${v === max ? " selected" : ""}>${PRICES[v]}</option>`).join("")}</select></form></div>
 ${!q && p === 1 ? items.slice(0, 6).map((g, i) => `<a class="banner slide" href="/oyun/${g.id}"${i ? " hidden" : ""}><img src="${esc(g.big || g.img)}" alt=""><div><small>Öne çıkan ${i + 1}</small><h1>${esc(g.name)}</h1><b class="price">${esc(g.price || "")}</b><p><span class="btn">İncele</span></p></div></a>`).join("") : ""}
-<div class="tabs">${Object.entries(PRICES).sort((a, b) => (a[0] !== "") - (b[0] !== "")).map(([v, t]) => `<a href="/?q=${encodeURIComponent(q)}&k=${tab}&f=${v}"${v === max ? ' class="on"' : ""}>${t}</a>`).join("")}</div>
 <h2>${q ? "Arama sonuçları" : TABS[tab][0]}</h2>${items.length ? grid(items) : "<p>Oyun bulunamadı.</p>"}
 <nav>${p > 1 ? link(p - 1, "Önceki sayfa") : "<span></span>"}<b>Sayfa ${p}</b>${items.length ? link(p + 1, "Sonraki sayfa") : ""}</nav>`, q);
 }
