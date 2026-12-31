@@ -108,7 +108,7 @@ async function list(q, p, k) {
   const items = (d.items || []).map(g => ({ name: g.name, img: g.logo, id: g.logo?.match(/\/apps\/(\d+)\//)?.[1] })).filter(g => g.id);
   await covers(items);
   const link = (n, t) => `<a href="/?q=${encodeURIComponent(q)}&k=${tab}&p=${n}">${t}</a>`;
-  return page(q ? q + " araması" : "PC OYUN RAFI - Almadan önce bak", "Steam oyunları hakkında bilgiler.",
+  return page(q ? q + " araması" : "PC OYUN RAFI - Steam oyun fiyatları ve incelemeleri", "Steam oyunları hakkında bilgiler.",
     `<div class="tabs">${Object.entries(TABS).map(([id, t]) => `<a href="/?k=${id}"${!q && id === tab ? ' class="on"' : ""}>${t[0]}</a>`).join("")}</div>
 ${!q && p === 1 ? items.slice(0, 6).map((g, i) => `<a class="banner slide" href="/oyun/${g.id}"${i ? " hidden" : ""}><img src="${esc(g.big || g.img)}" alt=""><div><small>Öne çıkan ${i + 1}</small><h1>${esc(g.name)}</h1><b class="price">${esc(g.price || "")}</b><p><span class="btn">İncele</span></p></div></a>`).join("") : ""}
 <h2>${q ? "Arama sonuçları" : TABS[tab][0]}</h2>${items.length ? grid(items) : "<p>Oyun bulunamadı.</p>"}
