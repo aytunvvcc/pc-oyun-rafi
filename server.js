@@ -63,6 +63,10 @@ header form{width:100%;max-width:20rem}header input{min-width:0;padding:.45rem 1
 header button{padding:.45rem 1rem;border-radius:99px;border:0;background:#ffc83d;color:#17153a;font-weight:700;cursor:pointer}
 .banner[hidden]{display:none}
 .auth{max-width:22rem;margin:2rem auto}.auth form{flex-direction:column}
+.cmp{display:flex;flex-wrap:wrap;gap:.5rem}.cmp input{flex:1;min-width:10rem;padding:.6rem}.cmp button{border:0;cursor:pointer}
+button.btn{border:0;cursor:pointer;font:inherit;font-weight:700}summary{cursor:pointer;color:#ffc83d}.two>*,.hero>*{min-width:0}.pre{overflow-wrap:anywhere}
+@media(max-width:600px){.grid{grid-template-columns:1fr 1fr;gap:.6rem}.two,.hero,.banner,.info{grid-template-columns:1fr}
+header form{max-width:none}.tabs{flex-wrap:nowrap;overflow-x:auto;margin:.6rem 0}.tabs a{white-space:nowrap}.card span{font-size:.85rem}.logo{font-size:1.3rem}}
 @keyframes up{from{opacity:0;transform:translateY(20px)}}
 #load{position:fixed;inset:0;background:#14122b;display:grid;place-content:center;justify-items:center;gap:1rem;z-index:9;animation:bye .3s 1s forwards}
 #load i{width:3rem;height:3rem;border:5px solid #3a3668;border-top-color:#ffc83d;border-radius:50%;animation:spin .8s linear infinite}
@@ -70,12 +74,12 @@ header button{padding:.45rem 1rem;border-radius:99px;border:0;background:#ffc83d
 @media(prefers-reduced-motion:reduce){.card,.box{animation:none;transition:none}}
 </style></head><body><div id="load"><i></i><b>Yükleniyor...</b></div><main>
 <header><a class="logo" href="/"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="44" height="44" aria-hidden="true"><rect width="48" height="48" rx="11" fill="#4b32d6"/><rect x="9" y="12" width="8" height="24" rx="2" fill="#ffc83d"/><rect x="20" y="8" width="8" height="28" rx="2" fill="#fff"/><path d="M31 14l7-2 6 22-7 2z" fill="#ff5d7a"/><rect x="6" y="37" width="36" height="4" rx="2" fill="#fff"/></svg>PC OYUN RAFI</a>
-<form action="/"><input name="q" value="${esc(q)}" placeholder="Steam'de oyun ara" aria-label="Oyun ara" ><button>Ara</button></form><a id="me" class="btn" href="/hesap">Giriş yap</a></header>
+<form action="/"><input name="q" value="${esc(q)}" placeholder="Steam'de oyun ara" aria-label="Oyun ara" ><button>Ara</button></form><a id="me" class="btn" href="/hesap">Giriş yap</a></header><div class="tabs"><a href="/">Ana sayfa</a><a href="/karsilastir">Karşılaştır</a><a href="/istekler">İstek listem</a></div>
 ${body}</main>
 <script>for (const b of document.querySelectorAll(".thumbs button")) b.onclick = () => document.getElementById("big").src = b.dataset.f;
 fetch("/ben").then(r => r.text()).then(n => { if (n) document.getElementById("me").textContent = decodeURIComponent(n); });
 const slides = document.querySelectorAll(".slide"); let at = 0;
-if (slides.length > 1) setInterval(() => { slides[at].hidden = true; at = (at + 1) % slides.length; slides[at].hidden = false; }, 4000);</script></body></html>`;
+if (slides.length > 1) setInterval(() => { slides[at].hidden = true; at = (at + 1) % slides.length; slides[at].hidden = false; }, 4000);</script><script>${PCJS}</script></body></html>`;
 }
 
 // Steam'den büyük (616x353) kapak adreslerini toplu alır
@@ -102,15 +106,33 @@ const TABS = { pop: ["Çok satanlar", "filter=topsellers"], yeni: ["Yeni ve pop�
   indirim: ["İndirimdekiler", "specials=1"], aksiyon: ["Aksiyon", "tags=19"], ryo: ["RYO", "tags=122"],
   strateji: ["Strateji", "tags=9"], yaris: ["Yarış", "tags=699"] };
 
-async function list(q, p, k) {
+const PCJS = String.raw`const pc = document.getElementById("pc");
+if (pc) {
+  const fields = ["ram", "disk", "hw"].map(i => document.getElementById(i));
+  const need = re => { const m = pc.dataset.req.match(re); return m ? parseFloat(m[1].replace(",", ".")) / (m[2].toUpperCase() === "MB" ? 1024 : 1) : 0; };
+  const ram = need(/(?:Bellek|Memory)\s*:\s*([\d.,]+)\s*(GB|MB)/i), disk = need(/(?:Depolama|Storage|Disk)[^:\n]*:\s*([\d.,]+)\s*(GB|MB)/i);
+  const check = () => {
+    fields.forEach(f => { try { localStorage.setItem("pc-" + f.id, f.value); } catch {} });
+    const line = (name, have, req) => !have ? "" : !req ? name + ": gereksinim okunamadı. " : name + (have >= req ? ": yeterli" : ": yetersiz") + " (en az " + +req.toFixed(1) + " GB). ";
+    document.getElementById("verdict").textContent = line("RAM", +fields[0].value, ram) + line("Boş alan", +fields[1].value, disk);
+  };
+  fields.forEach(f => { try { f.value = localStorage.getItem("pc-" + f.id) || ""; } catch {} f.oninput = check; });
+  check();
+}`;
+
+const PRICES = { "": "Tüm fiyatlar", free: "Ücretsiz", 5: "5 $ altı", 10: "10 $ altı", 20: "20 $ altı" };
+
+async function list(q, p, k, f) {
+  const max = Object.hasOwn(PRICES, f || "") ? f || "" : "";
   const tab = TABS[k] ? k : "pop";
-  const d = await get(`${STORE}/search/results/?json=1&category1=998&count=50&start=${(p - 1) * 50}&term=${encodeURIComponent(q)}${q ? "" : "&" + TABS[tab][1]}&${TR}`);
+  const d = await get(`${STORE}/search/results/?json=1&category1=998&count=50&start=${(p - 1) * 50}&term=${encodeURIComponent(q)}${q ? "" : "&" + TABS[tab][1]}${max ? "&maxprice=" + max : ""}&${TR}`);
   const items = (d.items || []).map(g => ({ name: g.name, img: g.logo, id: g.logo?.match(/\/apps\/(\d+)\//)?.[1] })).filter(g => g.id);
   await covers(items);
-  const link = (n, t) => `<a href="/?q=${encodeURIComponent(q)}&k=${tab}&p=${n}">${t}</a>`;
+  const link = (n, t) => `<a href="/?q=${encodeURIComponent(q)}&k=${tab}&f=${max}&p=${n}">${t}</a>`;
   return page(q ? q + " araması" : "PC OYUN RAFI - Steam oyun fiyatları ve incelemeleri", "Steam oyunları hakkında bilgiler.",
     `<div class="tabs">${Object.entries(TABS).map(([id, t]) => `<a href="/?k=${id}"${!q && id === tab ? ' class="on"' : ""}>${t[0]}</a>`).join("")}</div>
 ${!q && p === 1 ? items.slice(0, 6).map((g, i) => `<a class="banner slide" href="/oyun/${g.id}"${i ? " hidden" : ""}><img src="${esc(g.big || g.img)}" alt=""><div><small>Öne çıkan ${i + 1}</small><h1>${esc(g.name)}</h1><b class="price">${esc(g.price || "")}</b><p><span class="btn">İncele</span></p></div></a>`).join("") : ""}
+<div class="tabs">${Object.entries(PRICES).sort((a, b) => (a[0] !== "") - (b[0] !== "")).map(([v, t]) => `<a href="/?q=${encodeURIComponent(q)}&k=${tab}&f=${v}"${v === max ? ' class="on"' : ""}>${t}</a>`).join("")}</div>
 <h2>${q ? "Arama sonuçları" : TABS[tab][0]}</h2>${items.length ? grid(items) : "<p>Oyun bulunamadı.</p>"}
 <nav>${p > 1 ? link(p - 1, "Önceki sayfa") : "<span></span>"}<b>Sayfa ${p}</b>${items.length ? link(p + 1, "Sonraki sayfa") : ""}</nav>`, q);
 }
@@ -121,6 +143,9 @@ async function game(id) {
     get(`${STORE}/appreviews/${id}?json=1&language=all&purchase_type=all&num_per_page=0`).catch(() => ({}))
   ]);
   const g = info[id]?.data;
+  const all = await get(`${STORE}/appreviews/${id}?json=1&language=turkish&purchase_type=all&filter=all&num_per_page=40`).catch(() => ({}));
+  const pick = up => (all.reviews || []).filter(r => r.voted_up === up && r.review?.length > 30).slice(0, 2)
+    .map(r => `<p class="pre box">${esc(r.review.slice(0, 500))}</p>`).join("") || "<p>Türkçe örnek bulunamadı.</p>";
   // Yetişkin içerikli oyunlar gösterilmez
   if (!g || g.content_descriptors?.ids?.some(i => i === 3 || i === 4)) return null;
   const s = rev.query_summary || {};
@@ -133,7 +158,9 @@ async function game(id) {
     `<p><a href="/">← Geri dön</a></p>
 <section class="box hero"><img src="${esc(g.header_image)}" alt="${esc(g.name)} kapağı"><div><h1>${esc(g.name)}</h1>
 <p>${g.genres?.map(x => `<em>${esc(x.description)}</em>`).join(" ") || ""}</p><p>Oyuncu puanı: <b>${score}</b></p>
-<a class="btn" href="${STORE}/app/${id}">Steam'de gör</a></div></section>
+<a class="btn" href="${STORE}/app/${id}">Steam'de gör</a><form method="post" action="/istek/${id}"><p><button class="btn">İstek listesine ekle / çıkar</button></p></form></div></section>
+<section class="box"><h2>Bilgisayarım kaldırır mı?</h2><p>Bilgilerini yaz; RAM ve boş alan karşılaştırılır. İşlemci ve ekran kartını aşağıdaki listeden kendin kontrol et.</p>
+<div class="cmp" id="pc" data-req="${esc(text(g.pc_requirements?.minimum))}"><input id="ram" type="number" min="1" placeholder="RAM (GB)"><input id="disk" type="number" min="1" placeholder="Boş alan (GB)"><input id="hw" placeholder="İşlemci ve ekran kartın"></div><p id="verdict" aria-live="polite"></p></section>
 <section class="box"><h2>Oyun detayları</h2><div class="two"><div>
 <img id="big" src="${esc(g.header_image)}" alt="Seçili görsel">
 <div class="thumbs">${shots.map(x => `<button type="button" data-f="${esc(x.path_full)}"><img src="${esc(x.path_thumbnail)}" alt="Görseli büyüt" loading="lazy"></button>`).join("")}</div></div>
@@ -143,6 +170,8 @@ ${info2("Özellikler", g.categories?.slice(0, 5).map(x => x.description).join(",
 ${info2("Metacritic", g.metacritic?.score)}</div><p>Fiyat: <span class="btn">${esc(price)}</span></p></div></div></section>
 <section class="box"><h2>Oyun hakkında</h2>
 <div class="pre">${esc(text(g.about_the_game || g.detailed_description).trim()) || "Bu oyun için açıklama bulunamadı."}</div></section>
+<section class="box"><h2>Oyuncu yorumları</h2><p>Yorumlar spoiler içerebilir.</p><div class="two">
+<details><summary>Olumlu yorumları göster</summary>${pick(true)}</details><details><summary>Olumsuz yorumları göster</summary>${pick(false)}</details></div></section>
 <section class="box"><h2>Sistem gereksinimleri</h2><div class="two">
 <div class="pre">${esc(text(g.pc_requirements?.minimum))}</div><div class="pre">${esc(text(g.pc_requirements?.recommended))}</div></div></section>`);
 }
@@ -179,22 +208,62 @@ async function login(req, res) {
   res.end();
 }
 
+const save = () => fs.writeFileSync(USERS, JSON.stringify([...users]));
+const me = req => users.get((sessions.get(token(req)) || "").toLocaleLowerCase("tr"));
+
+async function wishPage(user) {
+  const items = (user.wish || []).map(g => ({ ...g }));
+  if (items.length) await covers(items);
+  return page("İstek listem", "", `<h1>İstek listem</h1>${items.length ? grid(items) : "<p>Listen boş. Bir oyunun sayfasından ekleyebilirsin.</p>"}`);
+}
+
+async function compare(a, b) {
+  const one = async name => {
+    const d = await get(`${STORE}/api/storesearch/?term=${encodeURIComponent(name)}&${TR}`);
+    const id = d.items?.[0]?.id;
+    return id ? (await get(`${STORE}/api/appdetails?appids=${id}&${TR}`))[id]?.data : null;
+  };
+  const col = g => !g ? '<div class="box">Oyun bulunamadı.</div>' : `<div class="box"><img src="${esc(g.header_image)}" alt=""><h2>${esc(g.name)}</h2>
+<p>Fiyat: <b class="price">${esc(g.is_free ? "Ücretsiz" : g.price_overview?.final_formatted || "Belirtilmemiş")}</b></p>
+<p>Metacritic: ${esc(g.metacritic?.score || "Yok")}</p><p>Tür: ${esc(g.genres?.map(x => x.description).join(", "))}</p>
+<p>Çıkış: ${esc(g.release_date?.date)}</p><div class="pre">${esc(text(g.pc_requirements?.minimum))}</div></div>`;
+  const cols = a && b ? (await Promise.all([one(a), one(b)])).map(col).join("") : "";
+  return page("Oyun karşılaştırma", "İki oyunu yan yana karşılaştır.", `<h1>Oyun karşılaştır</h1>
+<form class="cmp"><input name="a" value="${esc(a)}" placeholder="Birinci oyun" required><input name="b" value="${esc(b)}" placeholder="İkinci oyun" required><button class="btn">Karşılaştır</button></form><div class="two">${cols}</div>`);
+}
+
 http.createServer(async (req, res) => {
   const send = (code, html) => { res.writeHead(code, { "content-type": "text/html; charset=utf-8" }); res.end(html); };
   try {
     const url = new URL(req.url, "http://x");
-    if (url.pathname === "/sitemap.xml") { res.writeHead(200, { "content-type": "application/xml" }); return res.end('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://pc-oyun-rafi.onrender.com/</loc></url></urlset>'); }
     if (req.method === "POST" && url.pathname === "/giris") return await login(req, res);
     if (req.method === "POST" && url.pathname === "/cikis") {
       sessions.delete(token(req));
       res.writeHead(303, { location: "/", "set-cookie": "s=; Path=/; Max-Age=0" });
       return res.end();
     }
+    if (url.pathname === "/sitemap.xml") { res.writeHead(200, { "content-type": "application/xml" }); return res.end('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://pc-oyun-rafi.onrender.com/</loc></url></urlset>'); }
+    if (url.pathname === "/karsilastir") return send(200, await compare(url.searchParams.get("a") || "", url.searchParams.get("b") || ""));
+    const w = url.pathname.match(/^\/istek\/(\d+)$/);
+    if (url.pathname === "/istekler" || (w && req.method === "POST")) {
+      const user = me(req);
+      if (!user) { res.writeHead(303, { location: "/hesap" }); return res.end(); }
+      if (!w) return send(200, await wishPage(user));
+      user.wish = user.wish || [];
+      if (user.wish.some(g => g.id === w[1])) user.wish = user.wish.filter(g => g.id !== w[1]);
+      else if (user.wish.length < 100) {
+        const g = (await get(`${STORE}/api/appdetails?appids=${w[1]}&${TR}`))[w[1]]?.data;
+        if (g) user.wish.push({ id: w[1], name: g.name, img: g.header_image });
+      }
+      save();
+      res.writeHead(303, { location: "/istekler" });
+      return res.end();
+    }
     if (url.pathname === "/hesap") return send(200, account(sessions.get(token(req))));
     if (url.pathname === "/ben") return res.end(encodeURIComponent(sessions.get(token(req)) || ""));
     const m = url.pathname.match(/^\/oyun\/(\d+)$/);
     let html = null;
-    if (url.pathname === "/") html = await list(url.searchParams.get("q") || "", Math.max(1, parseInt(url.searchParams.get("p")) || 1), url.searchParams.get("k"));
+    if (url.pathname === "/") html = await list(url.searchParams.get("q") || "", Math.max(1, parseInt(url.searchParams.get("p")) || 1), url.searchParams.get("k"), url.searchParams.get("f"));
     else if (m) html = await game(m[1]);
     html ? send(200, html) : send(404, page("Bulunamadı", "", "<p>Sayfa bulunamadı.</p>"));
   } catch (e) {
